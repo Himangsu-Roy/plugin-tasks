@@ -1,0 +1,56 @@
+> Advice from ChatGPT plans (read in full on 1 Dec 2026). NOT confirmed decisions. Digest written by Claude, in English.
+
+Source: "Text Typing -- Complete Development Plan.txt" (2512 lines; Part A = short strategy plan lines 1-437, Part B = "Complete Development Blueprint" lines 443-2512; merged here). ChatGPT advice, NOT user decisions.
+
+## Vision
+Part A: "Dynamic Text & Typing Platform". Part B (narrower, preferred): "Lightweight Dynamic Text & Typing Configuration System" - easy to create, nice to customize, reliable render, reusable. Use cases: hero headline, agency services, developer portfolio, SaaS landing, CTA banner, coming soon, personal branding.
+Plan's verdict: medium-to-low priority product; reliability, UX, support quality and positioning matter more than new features.
+
+## Current state (as plan states)
+- Free v2.2.4 (17 Nov 2026), 3,000+ installs, 3.8/5 (6 reviews), WP 6.5+, PHP 7.4+, tested 7.1.4, slug text-typing.
+- Free: typing block, multi typing lines with per-line color, prefix/suffix, type/back speed, start/back delay, shuffle, fade out (+delay), loop + count, cursor + custom char, typography, alignment/padding/border/background, responsive width, 6 themes (Default, Terminal, Star Flower, Neon Grid, Aurora Glow, Cyber Wave), shortcode generator, Block Manager, conditional script load, translation, optional data cleanup on uninstall, prefers-reduced-motion, 6 patterns (2.2.0: Agency Hero w/ rotating services, Developer Terminal Hero, SaaS Hero gradient, Coming Soon, Section Heading rotating focus, CTA band).
+- Changelog: 2.1.0 five themes made Free + locked features removed; 2.2.2 stored XSS fix (prefix, suffix, terminal header, cursor char, typing content); 2.2.3 line break/bold in prefix/suffix.
+- Pro: separate commercial extension, 24 animated text/heading blocks: Animated Headline, Split Text, Rotating Words, Scramble, Tracking-In, Number Counter, Gradient, Rainbow, Shine, Neon, Glitch, Outline, Long Shadow, Sticker, Reflection, Text Mask, Curved, Circular, Vertical, Marquee, Split-Flap, 3D Tilt, Wavy, Animated Highlight.
+- Source (GitHub text-typing-free main): block ttb/text-typing, API v3, CPT text-typing, shortcode [text-typing id="123"], dynamic render.php outputs wrapper + data-attributes, view.js builds React root (createRoot, ThemeSwitch), typed.js + textillate.js, @wordpress/scripts, SCSS. Options: ttb_delete_data_on_uninstall, ttbDisabledBlocks. Attributes: prefixText, typingContents, suffixText, typeSpeed, startDelay, backSpeed, backDelay, isShuffle, isFadeOut, fadeOutDelay, isLoop, loopCount, isCursor, cursorChar, themes, terminal, prefixTypo, typingContentsTypo, suffixTypo, animatedSize, padding, border; legacy: content, repeat, textAlignment, color, prefixColor, suffixColor, isRandomColor (never delete without audit).
+
+## Competitors / overlap
+bPlugins' own Animated Text Block (4,000+ installs) overlaps; WPDeveloper Typing Text also. Plan: split duties - Text Typing = typing, rotating phrases, prefix/suffix; Animated Text Block = general effects. Do NOT merge now (would break old content); maybe shared internal animation engine later. Audit Pro blocks for duplication with the other product. Reference UIs mentioned: Aceternity, Framer, Annnimate.
+
+## Findings / problems named
+1. No server-side static fallback (render.php is empty wrapper) - top fix.
+2. view.js waits DOMContentLoaded (may miss if script runs later) - use initTypingBlocks().
+3. Raw JSON.parse - add try/catch, validation, per-block error isolation.
+4. No cleanup/duplicate-init guard.
+5. block.json isIcon default true with third-party image URL; patterns disable icon - make default local/Media Library, avoid external requests.
+6. GitHub README still lists some themes as Pro while WP.org says Free; WP.org text says Pro blocks preview in inserter and unlock by license vs changelog says locked features removed - make one Feature Matrix across WP.org, product page, README, pricing, docs.
+
+## Features
+P0: static HTML fallback (screen reader no repeat reads, SEO text); frontend init reliability; safe JSON; block+shortcode compatibility; multi-instance; XSS regression tests; external icon review; Free/Pro packaging consistency.
+P1: Phrase Manager (add/edit/delete/duplicate/drag reorder/per-phrase color/active-disabled/bulk paste/empty validation/counter); Multilingual engine (Intl.Segmenter grapheme-aware, Bengali, Arabic/RTL, Hindi, emoji; check typed.js internals, wrapper/custom adapter, fallback for old browsers) - rated P1; Accessibility (aria-hidden cursor/visual layer, controlled aria-live, reduced motion static text, keyboard); Rich text (bold/italic/underline/line break/safe links via RichText, allowlist, no arbitrary HTML, no innerHTML for untrusted); Saved Text Manager (search, duplicate, preview, copy shortcode, status filter, usage scanner (no 100% promise for builders), import/export, delete confirm); Theme preview + possible future themes (Minimal Light/Dark, Corporate, Editorial, Gradient Minimal); Polish the 6 patterns (mobile, headings, fallback, localization, button placeholder, contrast) - do NOT make 20-30 patterns now; later patterns: Freelancer Portfolio, Personal Branding, Creative Agency, Online Course Hero, Product Launch, Job Role Intro, Services; Dependency optimization.
+P2: advanced typing controls (start on viewport, pause off-screen/hidden, restart, run once, manual pause/resume, phrase duration) - add only after user testing; Dynamic WordPress text source (site/post/page title, excerpt, category, author, custom field, ACF, WooCommerce product name; core sources first, ACF later, sanitize/escape, cache, fallback text) - only if real demand; Developer API (filters ttb_before_typing_render, ttb_typing_configuration, ttb_register_theme; JS events ttb:ready, phrase-start, phrase-complete, animation-complete, destroy); custom preset import.
+P3: AI Text Assistant (headline suggestions, variations, grammar, multilingual) - suggestions only, user accepts, never auto-publish, not mandatory.
+Reusable Text Preset Manager (Part A feature 6): save preset (title, phrases, theme), reuse in Gutenberg/shortcode, update once apply everywhere - build on existing CPT/shortcode generator, no new CPT.
+
+## Architecture
+Gutenberg/CPT/shortcode > React editor UI > Configuration Normalizer (attributes, defaults, validation, legacy mapping) > Typing Engine Adapter (keep typed.js behind adapter; do not switch engine just because new tech) > Animation Lifecycle > Theme Renderer (shared engine; themes only presentation) > Static fallback + animation. Proposed folders includes/{Core,Admin,PostTypes,Shortcode,Patterns,Rendering(StaticFallback,AttributeNormalizer),Validation,Security,Compatibility,Migration}, src/{Components,engines/TypingEngine.js,themes/*,services,utils}, SCSS split (frontend base/themes/cursor/typography/responsive, per-theme files). React components: PhraseList, PhraseEditor, Prefix/SuffixEditor, AnimationControls, CursorControls, ThemeSelector, TypographyPanel, ResponsivePanel, LivePreview, SavedTextManager.
+Data: keep block attributes + text-typing CPT + WP options; NO new DB table (maybe later for usage/analytics). Proposed schemaVersion 1 config (content.prefix/phrases/suffix, animation.*, theme) with mapping prefixText>content.prefix, typingContents>content.phrases, suffixText>content.suffix, typeSpeed>animation.typeSpeed, backSpeed, isLoop>animation.loop, themes>theme. Admin menus (small): Dashboard, Saved Typing Text, Add New, Patterns, Blocks, Settings, Diagnostics - no big dashboard.
+Global settings: default theme/animation/cursor/reduced-motion/font/uninstall; must not overwrite existing block config.
+
+## Free/Pro split
+Free keeps everything it has (typing block, 6 themes, prefix/suffix, multi phrases, speeds, loop, cursor, basic typography/responsive, shortcode generator, 6 patterns, Block Manager) plus basic a11y, Unicode, static fallback, security fixes - never move current Free to Pro. Pro = separate Animated Text & Heading block collection, advanced effects/typography, advanced presets, advanced API/integrations. Basic dynamic data may be Free; advanced integrations Pro. WP.org Guideline 5: no license-locked functionality in the directory plugin; real Pro code in separate add-on outside directory; verify inserter preview/placeholder behavior. "Do not start new Pro block development until packaging audit is done."
+
+## Roadmap (no durations given)
+Phase 0 audit (bootstrap, block, rendering, engine, themes/patterns, data/shortcode, Free/Pro packaging; XSS regression; status labels Existing/Partial/Broken/Missing/Duplicate/Refactor) > 1 core rendering/compat (static fallback, normalization, JSON, DOM ready, multi-instance, no duplicate init, cleanup, shortcode, legacy mapping, error isolation) > 2 Phrase Manager UX > 3 typing engine reliability (typed.js adapter, timing validation, visibility-aware) > 4 Unicode/rich text/a11y > 5 theme & preset improvement (+ pattern polish) > 6 Saved Text Manager > 7 performance/integration/dev events > 8 optional advanced (viewport start, pause hidden, dynamic text, preset import) > 9 QA/docs/release (Plugin Check, README, screenshots, rollback).
+Part A simplified: 0 packaging audit P0, 1 security/fallback P0, 2 a11y/Unicode/RTL P1, 3 rich text + controls P1, 4 presets/patterns P1, 5 dynamic data P2, 6 dev API P2, 7 AI P3.
+First dev target: Static Fallback + Reliable Typing Engine + Unicode + Accessibility + Saved Config Stability.
+
+## Compatibility / migration
+Preserve ttb/text-typing, block API 3, all attributes, typingContents array, prefix/suffix, timings (old typeSpeed/backDelay must not change), 6 themes, terminal settings, responsive typography, CPT slug, shortcode ID, 6 patterns, Block Manager, uninstall opt-in. New attributes need defaults; schemaVersion migrations; on migration failure render from old data; never delete saved configs without permission; never rename legacy attributes directly.
+
+## Security / performance / privacy
+Sanitize prefix/suffix/typing content/cursor char/terminal header, URL validation, safe JSON encoding, shortcode permission, nonce + capability, allowlisted tags/attrs/protocols, no innerHTML. Conditional JS/CSS, shared engine loaded once, per-instance state, cleanup, visibility-aware start, no unused libs. Privacy: no remote icon default, document Google Fonts/external requests, no visitor tracking, Freemius opt-in must not block workflow.
+Test list: Bengali phrases (বাংলা ভাষা, বাংলাদেশ, প্রযুক্তি, WordPress প্লাগিন, উন্নত ওয়েবসাইট, প্রোগ্রামিং ও ডেভেলপমেন্ট) must not break conjuncts; Arabic/RTL, Hindi, emoji; JS-off fallback; multi-block; page builders.
+
+## NOT to do
+No central CMS, video/image mgmt, reviews, full page builder; don't dump every text-animation into it; no mandatory AI; no new DB table/dashboard now; don't add 20-30 patterns; don't add all advanced controls at once; don't merge with Animated Text Block yet; don't do big dev on all 6 plugins at once; don't claim static fallback raises SEO rank.
+Cross-portfolio table in plan: VGB = Central Library/Dynamic Gallery; VPB = Source/Engine Compatibility; Image Gallery = Central Gallery/Dynamic Sources; Testimonials = Collection/Moderation; All In One Image Viewer = Zoom/Hotspot/Panorama; Text Typing = Reliable Typing/Unicode.
